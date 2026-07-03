@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keyword Seasonality Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --blue:#5BACEA;
+    --orange:#FF5223;
+    --ink:#1B2430;
+    --ink-soft:#5B6472;
+    --paper:#F7F8FA;
+    --card:#FFFFFF;
+    --line:#E3E7EC;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px;}
+
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:28px;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-mark{
+    width:44px;height:44px;border-radius:11px;flex:none;
+    background:linear-gradient(135deg,var(--blue),var(--orange));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#fff;font-size:18px;letter-spacing:-0.5px;
+  }
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-0.3px;}
+  .subtitle{color:var(--ink-soft);font-size:14px;margin:0;}
+
+  .lang-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;}
+  .lang-switch button{
+    border:none;background:transparent;padding:7px 13px;border-radius:7px;
+    font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  }
+  .lang-switch button.active{background:var(--ink);color:#fff;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;margin-bottom:20px;}
+
+  #dropzone{
+    border:2px dashed #C7D0DB;border-radius:14px;padding:44px 20px;
+    text-align:center;cursor:pointer;transition:border-color .15s, background .15s;
+    background:var(--card);
+  }
+  #dropzone.drag{border-color:var(--blue);background:#F0F7FE;}
+  #dropzone .dz-icon{font-size:30px;margin-bottom:10px;}
+  #dropzone .dz-title{font-weight:700;font-size:15px;margin-bottom:4px;}
+  #dropzone .dz-sub{color:var(--ink-soft);font-size:13px;}
+  #fileInput{display:none;}
+
+  #fileBadge{
+    display:none;align-items:center;justify-content:space-between;gap:12px;
+    background:#F0F7FE;border:1px solid #CFE4FA;border-radius:10px;
+    padding:10px 14px;margin-top:12px;font-size:13px;
+  }
+  #fileBadge .name{font-weight:600;font-family:var(--mono);word-break:break-all;}
+  #fileBadge button{
+    border:none;background:none;color:var(--ink-soft);cursor:pointer;font-size:13px;
+    text-decoration:underline;flex:none;
+  }
+
+  #status{margin-top:14px;font-size:13px;color:var(--ink-soft);display:none;}
+  #error{
+    display:none;margin-top:14px;background:#FDEDEA;border:1px solid #F6C6BB;
+    color:#A23A22;border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.5;
+  }
+
+  #results{display:none;}
+
+  .section-title{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;margin:0 0 12px;}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:6px;}
+  .stat{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+  .stat .label{font-size:12px;color:var(--ink-soft);margin-bottom:4px;}
+  .stat .value{font-size:19px;font-weight:700;font-family:var(--mono);}
+  .stat .value.orange{color:var(--orange);}
+  .stat .value.blue{color:#2E7FC1;}
+
+  canvas{max-width:100%;}
+  .chart-card canvas{width:100% !important;}
+
+  .chart-actions{display:flex;justify-content:flex-end;margin-top:10px;}
+  .btn{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:8px 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;
+  }
+  .btn:hover{border-color:#C7D0DB;}
+  .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table th{text-align:left;color:var(--ink-soft);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line);}
+  table td{padding:8px;border-bottom:1px solid var(--line);}
+  table td.num{font-family:var(--mono);text-align:right;}
+
+  .rec-list{margin:0;padding-left:20px;font-size:14px;line-height:1.6;}
+  .yoy-box{
+    margin-top:14px;padding:12px 14px;border-radius:10px;font-size:14px;
+    background:#FDF4EE;border:1px solid #F3DCC8;color:#8A4B12;
+  }
+
+  footer{margin-top:36px;color:var(--ink-soft);font-size:12.5px;text-align:center;line-height:1.6;}
+  footer a{color:var(--ink-soft);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">KS</div>
+      <div>
+        <h1 id="appTitle">Keyword Seasonality Analyzer</h1>
+        <p class="subtitle" id="appSubtitle">Google Ads Keyword Planner &rarr; seasonality chart &amp; insights</p>
+      </div>
+    </div>
+    <div class="lang-switch" id="langSwitch">
+      <button data-lang="en">EN</button>
+      <button data-lang="uk">UA</button>
+      <button data-lang="ru">RU</button>
+      <button data-lang="kk">KK</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div id="dropzone">
+      <div class="dz-icon">📊</div>
+      <div class="dz-title" id="dzTitle">Drop your CSV file here or click to browse</div>
+      <div class="dz-sub" id="dzSub">Google Ads Keyword Planner export (.csv)</div>
+      <input type="file" id="fileInput" accept=".csv,text/csv">
+    </div>
+    <div id="fileBadge">
+      <span>📄 <span class="name" id="fileName"></span></span>
+      <button id="clearFile">✕</button>
+    </div>
+    <div id="status"></div>
+    <div id="error"></div>
+  </div>
+
+  <div id="results">
+
+    <div class="card">
+      <div class="section-title" id="statsTitle">Overview</div>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="section-title" id="monthlyChartTitle">Monthly seasonality</div>
+      <canvas id="monthlyChart" height="110"></canvas>
+      <div class="chart-actions">
+        <button class="btn" id="downloadMonthly">Download PNG</button>
+      </div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="section-title" id="yearlyChartTitle">Year-over-year trend</div>
+      <canvas id="yearlyChart" height="90"></canvas>
+      <div class="yoy-box" id="yoyBox" style="display:none;"></div>
+      <div class="chart-actions">
+        <button class="btn" id="downloadYearly">Download PNG</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="topKwTitle">Top keywords</div>
+      <table id="topKwTable"><thead><tr></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="recTitle">Recommendations</div>
+      <ul class="rec-list" id="recList"></ul>
+      <div class="chart-actions">
+        <button class="btn primary" id="downloadSummary">Download summary (.txt)</button>
+      </div>
+    </div>
+
+  </div>
+
+  <footer id="footerNote">
+    Everything runs locally in your browser — your file is never uploaded anywhere.
+  </footer>
+
+</div>
+
+<script>
+/* ============================================================
+   LOCALIZATION
+   ============================================================ */
+const STRINGS = {
+  en: {
+    appTitle: "Keyword Seasonality Analyzer",
+    appSubtitle: "Google Ads Keyword Planner → seasonality chart & insights",
+    dzTitle: "Drop your CSV file here or click to browse",
+    dzSub: "Google Ads Keyword Planner export (.csv)",
+    statsTitle: "Overview",
+    period: "Analysis period",
+    keywordsAnalyzed: "Keywords analyzed",
+    avgVolume: "Avg. monthly volume",
+    peakMonth: "Peak month",
+    lowMonth: "Low month",
+    monthlyChartTitle: "Monthly seasonality",
+    yearlyChartTitle: "Year-over-year trend",
+    topKwTitle: "Top keywords",
+    kwCol: "Keyword",
+    volCol: "Avg. volume",
+    recTitle: "Recommendations",
+    recPeak: (m) => `Increase budget and bids ahead of ${m} to capture peak demand; prepare creatives and landing pages in advance.`,
+    recLow: (m) => `Consider reducing bids or reallocating budget during ${m} to improve overall efficiency.`,
+    yoyGrowing: (pct,y1,y2) => `Overall demand has been growing year over year (+${pct}% from ${y1} to ${y2}).`,
+    yoyDeclining: (pct,y1,y2) => `Overall demand has been declining year over year (${pct}% from ${y1} to ${y2}).`,
+    yoyFlat: (pct,y1,y2) => `Overall demand has stayed roughly flat year over year (${pct}% from ${y1} to ${y2}).`,
+    downloadPng: "Download PNG",
+    downloadTxt: "Download summary (.txt)",
+    monthsUnit: "months",
+    legendVolume: "Monthly search volume",
+    legendTrend: "Trend",
+    yearlyLegend: "Avg. monthly volume per year",
+    partialYear: (n) => `(partial, ${n} mo.)`,
+    errorNoMonthly: "This file doesn't contain a clear monthly breakdown of search volume. Only an average monthly volume could be found — re-export from Keyword Planner using the historical metrics view with monthly detail.",
+    errorEmpty: "The file appears to be empty or could not be read.",
+    errorGeneric: "Something went wrong while reading this file. Please check that it's a genuine Keyword Planner CSV export.",
+    statusReading: "Reading and analyzing your file…",
+    footerNote: "Everything runs locally in your browser — your file is never uploaded anywhere.",
+    summaryTitle: "SEASONALITY ANALYSIS SUMMARY",
+    clear: "Remove",
+  },
+  ru: {
+    appTitle: "Анализатор сезонности запросов",
+    appSubtitle: "Google Ads Keyword Planner → график сезонности и выводы",
+    dzTitle: "Перетащите CSV-файл сюда или нажмите для выбора",
+    dzSub: "Выгрузка из Google Ads Keyword Planner (.csv)",
+    statsTitle: "Обзор",
+    period: "Период анализа",
+    keywordsAnalyzed: "Ключевых слов проанализировано",
+    avgVolume: "Средний объём в месяц",
+    peakMonth: "Пиковый месяц",
+    lowMonth: "Месяц спада",
+    monthlyChartTitle: "Сезонность по месяцам",
+    yearlyChartTitle: "Динамика по годам",
+    topKwTitle: "Топ ключевых слов",
+    kwCol: "Ключевое слово",
+    volCol: "Ср. объём",
+    recTitle: "Рекомендации",
+    recPeak: (m) => `Увеличивайте бюджет и ставки перед «${m}», чтобы захватить пиковый спрос; готовьте креативы и посадочные страницы заранее.`,
+    recLow: (m) => `Рассмотрите снижение ставок или перераспределение бюджета в «${m}» для повышения общей эффективности.`,
+    yoyGrowing: (pct,y1,y2) => `Общий спрос растёт год к году (+${pct}% с ${y1} по ${y2}).`,
+    yoyDeclining: (pct,y1,y2) => `Общий спрос снижается год к году (${pct}% с ${y1} по ${y2}).`,
+    yoyFlat: (pct,y1,y2) => `Общий спрос остаётся примерно на одном уровне (${pct}% с ${y1} по ${y2}).`,
+    downloadPng: "Скачать PNG",
+    downloadTxt: "Скачать выводы (.txt)",
+    monthsUnit: "мес.",
+    legendVolume: "Объём поиска по месяцам",
+    legendTrend: "Тренд",
+    yearlyLegend: "Средний месячный объём за год",
+    partialYear: (n) => `(неполный, ${n} мес.)`,
+    errorNoMonthly: "В файле нет явной помесячной разбивки объёма поиска. Найден только средний месячный объём — переэкспортируйте данные из Keyword Planner с историческими показателями по месяцам.",
+    errorEmpty: "Файл пуст или не удалось его прочитать.",
+    errorGeneric: "Не получилось разобрать этот файл. Проверьте, что это настоящая выгрузка из Keyword Planner в формате CSV.",
+    statusReading: "Читаю и анализирую файл…",
+    footerNote: "Всё работает локально в вашем браузере — файл никуда не отправляется.",
+    summaryTitle: "ИТОГИ АНАЛИЗА СЕЗОННОСТИ",
+    clear: "Убрать",
+  },
+  uk: {
+    appTitle: "Аналізатор сезонності запитів",
+    appSubtitle: "Google Ads Keyword Planner → графік сезонності та висновки",
+    dzTitle: "Перетягніть CSV-файл сюди або натисніть для вибору",
+    dzSub: "Вивантаження з Google Ads Keyword Planner (.csv)",
+    statsTitle: "Огляд",
+    period: "Період аналізу",
+    keywordsAnalyzed: "Ключових слів проаналізовано",
+    avgVolume: "Середній обсяг на місяць",
+    peakMonth: "Піковий місяць",
+    lowMonth: "Місяць спаду",
+    monthlyChartTitle: "Сезонність за місяцями",
+    yearlyChartTitle: "Динаміка за роками",
+    topKwTitle: "Топ ключових слів",
+    kwCol: "Ключове слово",
+    volCol: "Сер. обсяг",
+    recTitle: "Рекомендації",
+    recPeak: (m) => `Збільшуйте бюджет і ставки перед «${m}», щоб охопити піковий попит; готуйте креативи та посадкові сторінки заздалегідь.`,
+    recLow: (m) => `Розгляньте зниження ставок або перерозподіл бюджету в «${m}» для підвищення загальної ефективності.`,
+    yoyGrowing: (pct,y1,y2) => `Загальний попит зростає рік до року (+${pct}% з ${y1} по ${y2}).`,
+    yoyDeclining: (pct,y1,y2) => `Загальний попит знижується рік до року (${pct}% з ${y1} по ${y2}).`,
+    yoyFlat: (pct,y1,y2) => `Загальний попит залишається приблизно на одному рівні (${pct}% з ${y1} по ${y2}).`,
+    downloadPng: "Завантажити PNG",
+    downloadTxt: "Завантажити висновки (.txt)",
+    monthsUnit: "міс.",
+    legendVolume: "Обсяг пошуку за місяцями",
+    legendTrend: "Тренд",
+    yearlyLegend: "Середній місячний обсяг за рік",
+    partialYear: (n) => `(неповний, ${n} міс.)`,
+    errorNoMonthly: "У файлі немає явного помісячного розподілу обсягу пошуку. Знайдено лише середній місячний обсяг — переекспортуйте дані з Keyword Planner з історичними показниками за місяцями.",
+    errorEmpty: "Файл порожній або його не вдалося прочитати.",
+    errorGeneric: "Не вдалося розібрати цей файл. Перевірте, що це справжнє вивантаження з Keyword Planner у форматі CSV.",
+    statusReading: "Читаю та аналізую файл…",
+    footerNote: "Все працює локально у вашому браузері — файл нікуди не надсилається.",
+    summaryTitle: "ПІДСУМКИ АНАЛІЗУ СЕЗОННОСТІ",
+    clear: "Прибрати",
+  },
+  kk: {
+    appTitle: "Сұраныс маусымдылығын талдау",
+    appSubtitle: "Google Ads Keyword Planner → маусымдылық графигі және қорытынды",
+    dzTitle: "CSV файлды осында тастаңыз немесе таңдау үшін басыңыз",
+    dzSub: "Google Ads Keyword Planner экспорты (.csv)",
+    statsTitle: "Шолу",
+    period: "Талдау кезеңі",
+    keywordsAnalyzed: "Талданған кілт сөздер",
+    avgVolume: "Орташа айлық көлем",
+    peakMonth: "Ең жоғары ай",
+    lowMonth: "Ең төмен ай",
+    monthlyChartTitle: "Айлық маусымдылық",
+    yearlyChartTitle: "Жылдар бойынша динамика",
+    topKwTitle: "Үздік кілт сөздер",
+    kwCol: "Кілт сөз",
+    volCol: "Орташа көлем",
+    recTitle: "Ұсыныстар",
+    recPeak: (m) => `${m} алдында бюджет пен ставкаларды арттырыңыз; креативтер мен лендингтерді алдын ала дайындаңыз.`,
+    recLow: (m) => `Жалпы тиімділікті арттыру үшін ${m} кезінде ставкаларды азайтуды қарастырыңыз.`,
+    yoyGrowing: (pct,y1,y2) => `Жалпы сұраныс жылдан жылға өсуде (+${pct}%, ${y1}-${y2}).`,
+    yoyDeclining: (pct,y1,y2) => `Жалпы сұраныс жылдан жылға төмендеуде (${pct}%, ${y1}-${y2}).`,
+    yoyFlat: (pct,y1,y2) => `Жалпы сұраныс шамамен тұрақты (${pct}%, ${y1}-${y2}).`,
+    downloadPng: "PNG жүктеу",
+    downloadTxt: "Қорытындыны жүктеу (.txt)",
+    monthsUnit: "ай",
+    legendVolume: "Айлық іздеу көлемі",
+    legendTrend: "Тренд",
+    yearlyLegend: "Жылдағы орташа айлық көлем",
+    partialYear: (n) => `(толық емес, ${n} ай)`,
+    errorNoMonthly: "Файлда іздеу көлемінің айлар бойынша бөлінісі жоқ. Деректерді Keyword Planner-ден айлық бөліныспен қайта экспорттаңыз.",
+    errorEmpty: "Файл бос немесе оқылмады.",
+    errorGeneric: "Файлды өңдеу мүмкін болмады. Бұл шынымен Keyword Planner-дің CSV экспорты екенін тексеріңіз.",
+    statusReading: "Файл оқылып, талдануда…",
+    footerNote: "Барлығы браузерде жергілікті орындалады — файл ешқайда жіберілмейді.",
+    summaryTitle: "МАУСЫМДЫЛЫҚ ТАЛДАУ ҚОРЫТЫНДЫСЫ",
+    clear: "Алып тастау",
+  }
+};
+
+const MONTH_DISPLAY = {
+  en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+  ru: ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"],
+  uk: ["Січ","Лют","Бер","Кві","Тра","Чер","Лип","Сер","Вер","Жов","Лис","Гру"],
+  kk: ["Қаң","Ақп","Нау","Сәу","Мам","Мау","Шіл","Там","Қыр","Қаз","Қар","Жел"],
+};
+const MONTH_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+let currentLang = "en";
+let lastResult = null; // cached parsed data so we can re-render on language switch
+let monthlyChartInstance = null;
+let yearlyChartInstance = null;
+
+/* ============================================================
+   FILE READING / ENCODING
+   ============================================================ */
+function decodeFile(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(buffer);
+  if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(buffer);
+  if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return new TextDecoder('utf-8').decode(buffer);
+  // Heuristic: lots of null bytes near the start usually means UTF-16 without a BOM
+  let nullCount = 0;
+  const sampleLen = Math.min(bytes.length, 4000);
+  for (let i = 0; i < sampleLen; i++) if (bytes[i] === 0) nullCount++;
+  if (nullCount > sampleLen * 0.15) return new TextDecoder('utf-16le').decode(buffer);
+  return new TextDecoder('utf-8').decode(buffer);
+}
+
+/* ============================================================
+   CSV PARSING
+   ============================================================ */
+function sniffDelimiter(text) {
+  const sample = text.split(/\r\n|\r|\n/).slice(0, 10).join('\n');
+  const counts = {
+    ',': (sample.match(/,/g) || []).length,
+    ';': (sample.match(/;/g) || []).length,
+    '\t': (sample.match(/\t/g) || []).length,
+  };
+  let best = ',', bestCount = -1;
+  for (const d in counts) if (counts[d] > bestCount) { best = d; bestCount = counts[d]; }
+  return best;
+}
+
+function parseCSV(text, delimiter) {
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  const n = text.length;
+  let i = 0;
+  while (i < n) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+        inQuotes = false; i++; continue;
+      }
+      field += c; i++; continue;
+    } else {
+      if (c === '"') { inQuotes = true; i++; continue; }
+      if (c === delimiter) { row.push(field); field = ''; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += c; i++; continue;
+    }
+  }
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim().length > 0));
+}
+
+const MONTH_RE = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-zA-Z]*\.?\s*(\d{4})/i;
+
+function findHeaderRowIndex(rows) {
+  for (let i = 0; i < rows.length; i++) {
+    const cells = rows[i];
+    const nonEmpty = cells.filter(c => c && c.trim().length > 0);
+    if (nonEmpty.length < 2) continue;
+    const lower = cells.map(c => c.toLowerCase());
+    const hasKeywordCol = lower.some(c => c.includes('keyword'));
+    const monthHits = cells.filter(c => MONTH_RE.test(c)).length;
+    if (hasKeywordCol || monthHits >= 2) return i;
+  }
+  return 0;
+}
+
+function findMonthColumns(headerRow) {
+  const map = {};
+  headerRow.forEach((col, idx) => {
+    const m = MONTH_RE.exec(col);
+    if (m) {
+      const monStr = m[1].slice(0, 3);
+      const monIdx = MONTH_EN.findIndex(x => x.toLowerCase() === monStr.toLowerCase()) + 1;
+      const year = parseInt(m[2], 10);
+      if (monIdx > 0) map[idx] = { year, month: monIdx };
+    }
+  });
+  return map;
+}
+
+function findKeywordColumn(headerRow) {
+  for (let i = 0; i < headerRow.length; i++) {
+    if (headerRow[i].toLowerCase().includes('keyword')) return i;
+  }
+  return -1;
+}
+
+function cleanNumber(s) {
+  if (s == null) return NaN;
+  const cleaned = String(s).replace(/[^\d.\-]/g, '');
+  if (cleaned === '') return NaN;
+  const v = parseFloat(cleaned);
+  return isNaN(v) ? NaN : v;
+}
+
+/* ============================================================
+   ANALYSIS
+   ============================================================ */
+function buildMonthlySeries(dataRows, monthColMap) {
+  const list = [];
+  Object.entries(monthColMap).forEach(([idxStr, ym]) => {
+    const idx = parseInt(idxStr, 10);
+    let total = 0;
+    dataRows.forEach(r => {
+      const v = cleanNumber(r[idx]);
+      if (!isNaN(v)) total += v;
+    });
+    list.push({ year: ym.year, month: ym.month, volume: total });
+  });
+  list.sort((a, b) => a.year - b.year || a.month - b.month);
+  return list;
+}
+
+function topKeywords(dataRows, keywordColIdx, monthColMap, topN = 5) {
+  if (keywordColIdx < 0) return [];
+  const idxs = Object.keys(monthColMap).map(x => parseInt(x, 10));
+  const items = dataRows.map(r => {
+    const kw = (r[keywordColIdx] || '').trim();
+    if (!kw) return null;
+    let sum = 0, count = 0;
+    idxs.forEach(idx => { const v = cleanNumber(r[idx]); if (!isNaN(v)) { sum += v; count++; } });
+    if (count === 0) return null;
+    return { keyword: kw, avg: sum / count };
+  }).filter(Boolean);
+  items.sort((a, b) => b.avg - a.avg);
+  return items.slice(0, topN);
+}
+
+function sumPow(X, Y, power) {
+  let s = 0;
+  for (let i = 0; i < X.length; i++) {
+    const xp = Math.pow(X[i], power);
+    s += Y ? xp * Y[i] : xp;
+  }
+  return s;
+}
+
+function gaussianSolve(A, B) {
+  const n = B.length;
+  const M = A.map((row, i) => [...row, B[i]]);
+  for (let i = 0; i < n; i++) {
+    let maxRow = i;
+    for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
+    [M[i], M[maxRow]] = [M[maxRow], M[i]];
+    if (Math.abs(M[i][i]) < 1e-9) continue;
+    for (let k = i + 1; k < n; k++) {
+      const factor = M[k][i] / M[i][i];
+      for (let j = i; j <= n; j++) M[k][j] -= factor * M[i][j];
+    }
+  }
+  const coeffs = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = M[i][n];
+    for (let j = i + 1; j < n; j++) sum -= M[i][j] * coeffs[j];
+    coeffs[i] = Math.abs(M[i][i]) < 1e-9 ? 0 : sum / M[i][i];
+  }
+  return coeffs;
+}
+
+function polynomialTrend(y, degree = 3) {
+  const n = y.length;
+  const x = Array.from({ length: n }, (_, i) => i);
+  if (n < 2) return y.slice();
+  let deg = Math.min(degree, n - 1);
+  const A = [], B = [];
+  for (let r = 0; r <= deg; r++) {
+    B.push(sumPow(x, y, r));
+    const row = [];
+    for (let c = 0; c <= deg; c++) row.push(sumPow(x, null, r + c));
+    A.push(row);
+  }
+  const coeffs = gaussianSolve(A, B);
+  return x.map(xi => {
+    let val = 0;
+    for (let p = 0; p <= deg; p++) val += coeffs[p] * Math.pow(xi, p);
+    return val;
+  });
+}
+
+function peakLowMonths(ts) {
+  const byMonth = {};
+  ts.forEach(p => { (byMonth[p.month] = byMonth[p.month] || []).push(p.volume); });
+  let peakM = null, peakV = -Infinity, lowM = null, lowV = Infinity;
+  Object.entries(byMonth).forEach(([m, vals]) => {
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    if (avg > peakV) { peakV = avg; peakM = parseInt(m, 10); }
+    if (avg < lowV) { lowV = avg; lowM = parseInt(m, 10); }
+  });
+  return { peakM, lowM };
+}
+
+function buildYearly(ts) {
+  const byYear = {};
+  ts.forEach(p => { (byYear[p.year] = byYear[p.year] || []).push(p.volume); });
+  return Object.entries(byYear).map(([y, vals]) => ({
+    year: parseInt(y, 10),
+    avg: vals.reduce((a, b) => a + b, 0) / vals.length,
+    count: vals.length,
+  })).sort((a, b) => a.year - b.year);
+}
+
+function yoyTrend(yearly) {
+  const full = yearly.filter(y => y.count >= 12);
+  const set = full.length >= 2 ? full : yearly;
+  if (set.length < 2) return null;
+  const first = set[0], last = set[set.length - 1];
+  if (first.avg <= 0) return null;
+  const pct = (last.avg - first.avg) / first.avg * 100;
+  return { pct, y1: first.year, y2: last.year };
+}
+
+function formatNumber(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+/* ============================================================
+   MAIN PIPELINE
+   ============================================================ */
+function analyzeFile(file) {
+  const L = STRINGS[currentLang];
+  showStatus(L.statusReading);
+  hideError();
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const text = decodeFile(e.target.result);
+      if (!text || !text.trim()) { showError(L.errorEmpty); hideStatus(); return; }
+
+      const delimiter = sniffDelimiter(text);
+      const rows = parseCSV(text, delimiter);
+      if (!rows.length) { showError(L.errorEmpty); hideStatus(); return; }
+
+      const headerIdx = findHeaderRowIndex(rows);
+      const headerRow = rows[headerIdx].map(c => c.trim());
+      const dataRows = rows.slice(headerIdx + 1);
+
+      const monthColMap = findMonthColumns(headerRow);
+      if (Object.keys(monthColMap).length === 0) {
+        showError(L.errorNoMonthly);
+        hideStatus();
+        return;
+      }
+      const keywordColIdx = findKeywordColumn(headerRow);
+
+      const ts = buildMonthlySeries(dataRows, monthColMap);
+      const top5 = topKeywords(dataRows, keywordColIdx, monthColMap);
+      const keywordCount = keywordColIdx >= 0
+        ? dataRows.filter(r => (r[keywordColIdx] || '').trim().length > 0).length
+        : null;
+
+      lastResult = { ts, top5, keywordCount };
+      hideStatus();
+      render();
+    } catch (err) {
+      console.error(err);
+      showError(STRINGS[currentLang].errorGeneric);
+      hideStatus();
+    }
+  };
+  reader.onerror = function () {
+    showError(STRINGS[currentLang].errorGeneric);
+    hideStatus();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function render() {
+  if (!lastResult) return;
+  const L = STRINGS[currentLang];
+  const monthsDisp = MONTH_DISPLAY[currentLang];
+  const { ts, top5, keywordCount } = lastResult;
+
+  document.getElementById('results').style.display = 'block';
+
+  const avgVol = ts.reduce((a, b) => a + b.volume, 0) / ts.length;
+  const { peakM, lowM } = peakLowMonths(ts);
+  const yearly = buildYearly(ts);
+  const yoy = yoyTrend(yearly);
+
+  // --- Stats grid ---
+  const start = `${monthsDisp[ts[0].month - 1]} ${ts[0].year}`;
+  const end = `${monthsDisp[ts[ts.length - 1].month - 1]} ${ts[ts.length - 1].year}`;
+  const statGrid = document.getElementById('statGrid');
+  statGrid.innerHTML = '';
+  const stats = [
+    [L.period, `${start} – ${end}`, ''],
+    [L.keywordsAnalyzed, keywordCount != null ? keywordCount : '—', ''],
+    [L.avgVolume, formatNumber(avgVol), 'blue'],
+    [L.peakMonth, monthsDisp[peakM - 1], 'orange'],
+    [L.lowMonth, monthsDisp[lowM - 1], ''],
+  ];
+  stats.forEach(([label, value, cls]) => {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    div.innerHTML = `<div class="label">${label}</div><div class="value ${cls}">${value}</div>`;
+    statGrid.appendChild(div);
+  });
+
+  // --- Monthly chart ---
+  const monthLabels = ts.map(p => `${monthsDisp[p.month - 1]} ${p.year}`);
+  const volumes = ts.map(p => p.volume);
+  const trend = polynomialTrend(volumes.map(Number));
+
+  if (monthlyChartInstance) monthlyChartInstance.destroy();
+  monthlyChartInstance = new Chart(document.getElementById('monthlyChart'), {
+    data: {
+      labels: monthLabels,
+      datasets: [
+        { type: 'bar', label: L.legendVolume, data: volumes, backgroundColor: '#5BACEA', borderRadius: 3, order: 2 },
+        { type: 'line', label: L.legendTrend, data: trend, borderColor: '#FF5223', borderWidth: 2.5, pointRadius: 0, tension: 0.3, order: 1 },
+      ],
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', labels: { usePointStyle: true } } },
+      scales: {
+        x: { ticks: { maxRotation: 60, minRotation: 45, autoSkip: true, maxTicksLimit: 24 } },
+        y: { beginAtZero: true },
+      },
+    },
+  });
+
+  // --- Yearly chart ---
+  const yearlyLabels = yearly.map(y => y.count < 12 ? [String(y.year), L.partialYear(y.count)] : [String(y.year)]);
+  if (yearlyChartInstance) yearlyChartInstance.destroy();
+  document.getElementById('yoyBox').style.display = 'none';
+  if (yearly.length >= 2) {
+    yearlyChartInstance = new Chart(document.getElementById('yearlyChart'), {
+      type: 'line',
+      data: {
+        labels: yearlyLabels,
+        datasets: [{
+          label: L.yearlyLegend, data: yearly.map(y => y.avg),
+          borderColor: '#FF5223', backgroundColor: '#5BACEA',
+          borderWidth: 2.5, pointRadius: 6, pointBackgroundColor: '#5BACEA',
+          pointBorderColor: '#5BACEA', tension: 0.15,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'top', labels: { usePointStyle: true } } },
+        scales: { y: { beginAtZero: false } },
+      },
+    });
+    if (yoy) {
+      const key = yoy.pct > 5 ? 'yoyGrowing' : (yoy.pct < -5 ? 'yoyDeclining' : 'yoyFlat');
+      const pctStr = key === 'yoyFlat' ? (yoy.pct >= 0 ? '+' : '') + yoy.pct.toFixed(0) : yoy.pct.toFixed(0);
+      document.getElementById('yoyBox').style.display = 'block';
+      document.getElementById('yoyBox').textContent = L[key](pctStr, yoy.y1, yoy.y2);
+    }
+  } else {
+    document.getElementById('yearlyChart').getContext('2d').clearRect(0, 0, 2000, 2000);
+  }
+
+  // --- Top keywords table ---
+  const table = document.getElementById('topKwTable');
+  table.querySelector('thead tr').innerHTML = `<th>${L.kwCol}</th><th style="text-align:right;">${L.volCol}</th>`;
+  const tbody = table.querySelector('tbody');
+  tbody.innerHTML = '';
+  if (top5.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="2" style="color:var(--ink-soft);">—</td></tr>`;
+  } else {
+    top5.forEach(k => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${escapeHtml(k.keyword)}</td><td class="num">${formatNumber(k.avg)}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // --- Recommendations ---
+  const recList = document.getElementById('recList');
+  recList.innerHTML = '';
+  [L.recPeak(monthsDisp[peakM - 1]), L.recLow(monthsDisp[lowM - 1])].forEach(text => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    recList.appendChild(li);
+  });
+
+  // Store computed values for downloads
+  lastResult.computed = { avgVol, peakM, lowM, yearly, yoy, start, end };
+}
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+/* ============================================================
+   DOWNLOADS
+   ============================================================ */
+function downloadCanvasPng(canvasId, filename) {
+  const canvas = document.getElementById(canvasId);
+  const url = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function buildSummaryText() {
+  if (!lastResult) return '';
+  const L = STRINGS[currentLang];
+  const monthsDisp = MONTH_DISPLAY[currentLang];
+  const { ts, top5, keywordCount, computed } = lastResult;
+  const { avgVol, peakM, lowM, yoy, start, end } = computed;
+
+  const lines = [];
+  lines.push('='.repeat(60));
+  lines.push(L.summaryTitle);
+  lines.push('='.repeat(60));
+  lines.push(`${L.period}: ${start} - ${end} (${ts.length} ${L.monthsUnit})`);
+  if (keywordCount != null) lines.push(`${L.keywordsAnalyzed}: ${keywordCount}`);
+  lines.push(`${L.avgVolume}: ${formatNumber(avgVol)}`);
+  lines.push(`${L.peakMonth}: ${monthsDisp[peakM - 1]}`);
+  lines.push(`${L.lowMonth}: ${monthsDisp[lowM - 1]}`);
+  if (top5.length) {
+    lines.push('');
+    lines.push(`${L.topKwTitle}:`);
+    top5.forEach(k => lines.push(`  - ${k.keyword}: ${formatNumber(k.avg)}`));
+  }
+  lines.push('');
+  lines.push(`${L.recTitle}:`);
+  lines.push('  ' + L.recPeak(monthsDisp[peakM - 1]));
+  lines.push('  ' + L.recLow(monthsDisp[lowM - 1]));
+  if (yoy) {
+    const key = yoy.pct > 5 ? 'yoyGrowing' : (yoy.pct < -5 ? 'yoyDeclining' : 'yoyFlat');
+    const pctStr = key === 'yoyFlat' ? (yoy.pct >= 0 ? '+' : '') + yoy.pct.toFixed(0) : yoy.pct.toFixed(0);
+    lines.push('');
+    lines.push(L[key](pctStr, yoy.y1, yoy.y2));
+  }
+  return lines.join('\n');
+}
+
+function downloadSummaryTxt() {
+  const text = buildSummaryText();
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'seasonality_summary.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   UI WIRING
+   ============================================================ */
+function showStatus(msg) {
+  const el = document.getElementById('status');
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideStatus() { document.getElementById('status').style.display = 'none'; }
+function showError(msg) {
+  const el = document.getElementById('error');
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideError() { document.getElementById('error').style.display = 'none'; }
+
+function applyLanguage(lang) {
+  currentLang = lang;
+  const L = STRINGS[lang];
+  document.querySelectorAll('#langSwitch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  document.getElementById('appTitle').textContent = L.appTitle;
+  document.getElementById('appSubtitle').textContent = L.appSubtitle;
+  document.getElementById('dzTitle').textContent = L.dzTitle;
+  document.getElementById('dzSub').textContent = L.dzSub;
+  document.getElementById('statsTitle').textContent = L.statsTitle;
+  document.getElementById('monthlyChartTitle').textContent = L.monthlyChartTitle;
+  document.getElementById('yearlyChartTitle').textContent = L.yearlyChartTitle;
+  document.getElementById('topKwTitle').textContent = L.topKwTitle;
+  document.getElementById('recTitle').textContent = L.recTitle;
+  document.getElementById('downloadMonthly').textContent = L.downloadPng;
+  document.getElementById('downloadYearly').textContent = L.downloadPng;
+  document.getElementById('downloadSummary').textContent = L.downloadTxt;
+  document.getElementById('clearFile').textContent = L.clear;
+  document.getElementById('footerNote').textContent = L.footerNote;
+  document.documentElement.lang = lang;
+  if (lastResult) render();
+}
+
+document.getElementById('langSwitch').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-lang]');
+  if (btn) applyLanguage(btn.dataset.lang);
+});
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  document.getElementById('fileBadge').style.display = 'flex';
+  document.getElementById('fileName').textContent = file.name;
+  analyzeFile(file);
+}
+
+document.getElementById('clearFile').addEventListener('click', () => {
+  fileInput.value = '';
+  document.getElementById('fileBadge').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  hideError(); hideStatus();
+  lastResult = null;
+});
+
+document.getElementById('downloadMonthly').addEventListener('click', () => downloadCanvasPng('monthlyChart', 'seasonality_chart.png'));
+document.getElementById('downloadYearly').addEventListener('click', () => downloadCanvasPng('yearlyChart', 'yearly_trend.png'));
+document.getElementById('downloadSummary').addEventListener('click', downloadSummaryTxt);
+
+applyLanguage('en');
+</script>
+</body>
+</html>
